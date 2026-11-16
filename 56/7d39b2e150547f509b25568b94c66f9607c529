@@ -1,0 +1,14 @@
+docs/decisions.md
+  h_407642ed4ce5a5 69-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "567d39b2e150547f509b25568b94c66f9607c529",
+  "prompts": {},
+  "humans": {
+    "h_407642ed4ce5a5": {
+      "author": "haotrr <haotrrdot@gmail.com>"
+    }
+  }
+}
