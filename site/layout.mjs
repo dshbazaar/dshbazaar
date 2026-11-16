@@ -34,6 +34,13 @@ export function repoSlug(plugin) {
 
 export const pluginPath = (plugin, lang) => `/${lang}/p/${repoSlug(plugin)}/`;
 
+/**
+ * A plugin description on the English side is often the repository's own Chinese text —
+ * the catalog has no translated copy for those. Mark it so the language signal on the
+ * page stays honest instead of letting Han characters pass as English.
+ */
+const CJK = /[\u3400-\u9fff]/u;
+
 function header({ lang, active, route = '' }) {
   const s = t(lang);
   const other = s.otherLang;
@@ -58,7 +65,7 @@ function header({ lang, active, route = '' }) {
 function footer({ lang, generatedAt }) {
   const s = t(lang);
   return `<footer class="site"><div class="wrap row">
-  <div>${escapeHtml(s.footerNote)} · <a href="https://github.com/dshbazaar/dshbazaar" rel="noopener">GitHub</a> · <a href="/${lang}/feed.xml">RSS</a></div>
+  <div>${escapeHtml(s.footerNote)} · <a href="/${lang}/new/">${escapeHtml(s.newNav)}</a> · <a href="https://github.com/dshbazaar/dshbazaar" rel="noopener">GitHub</a> · <a href="/${lang}/feed.xml">RSS</a></div>
   <div>${escapeHtml(s.generated)} ${escapeHtml(fmtDate(generatedAt))} · <a href="/api/index.json">index.json</a></div>
 </div></footer>`;
 }
@@ -106,7 +113,7 @@ export function card(plugin, lang, description) {
     ${plugin.iconUrl ? `<img class="avatar" src="${escapeHtml(plugin.iconUrl)}" alt="" width="26" height="26" loading="lazy" decoding="async">` : ''}
     <h3>${escapeHtml(localized(plugin.title, lang))}</h3>
   </div>
-  <p class="desc">${escapeHtml(desc)}</p>
+  <p class="desc"${lang === 'en' && CJK.test(desc) ? ' lang="zh-CN"' : ''}>${escapeHtml(desc)}</p>
   <div class="foot">
     <span class="cat-tag">${escapeHtml(localized(category.title, lang))}</span>
     <span>${escapeHtml(plugin.author ?? '')}</span>

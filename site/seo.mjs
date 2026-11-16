@@ -18,7 +18,9 @@ export function alternates(route, siteUrl, languages = LANGS) {
   }));
   if (languages.length > 0) {
     const fallback = languages.includes('zh') ? 'zh' : languages[0];
-    links.push({ hreflang: 'x-default', href: url(fallback, route, siteUrl) });
+    // The site root is the language selector, so it is the x-default of the home route.
+    // Every other route has no selector and falls back to the default language version.
+    links.push({ hreflang: 'x-default', href: route === '' ? `${siteUrl}/` : url(fallback, route, siteUrl) });
   }
   return links;
 }
@@ -47,8 +49,10 @@ export function head({
   jsonLd = [],
   noindex = false,
   alternateLangs = LANGS,
+  canonical,
+  alternateLinks,
 }) {
-  const canonical = url(lang, route, siteUrl);
+  const canonicalUrl = canonical ?? url(lang, route, siteUrl);
   const ogImage = image ?? `${siteUrl}/assets/og.png`;
   const other = lang === 'zh' ? 'en' : 'zh';
   const robots = noindex
@@ -63,10 +67,10 @@ export function head({
     ...jsonLd.filter((value) => value?.['@type'] !== 'Organization'),
   ];
   const blocks = [
-    ...alternates(route, siteUrl, alternateLangs).map(
+    ...(alternateLinks ?? alternates(route, siteUrl, alternateLangs)).map(
       (alternate) => `<link rel="alternate" hreflang="${alternate.hreflang}" href="${escapeHtml(alternate.href)}">`,
     ),
-    `<link rel="canonical" href="${escapeHtml(canonical)}">`,
+    `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">`,
     `<link rel="alternate" type="application/rss+xml" title="${escapeHtml(`${SITE_NAME} · ${lang === 'zh' ? '最近更新' : 'recently updated'}`)}" href="${siteUrl}/${lang}/feed.xml">`,
     `<link rel="alternate" type="application/json" href="${siteUrl}/api/index.json" title="DSH market index">`,
     `<meta property="og:type" content="${type}">`,
@@ -75,7 +79,7 @@ export function head({
     `<meta property="og:locale:alternate" content="${LOCALES[other]}">`,
     `<meta property="og:title" content="${escapeHtml(title)}">`,
     `<meta property="og:description" content="${escapeHtml(description)}">`,
-    `<meta property="og:url" content="${escapeHtml(canonical)}">`,
+    `<meta property="og:url" content="${escapeHtml(canonicalUrl)}">`,
     `<meta property="og:image" content="${escapeHtml(ogImage)}">`,
     '<meta property="og:image:type" content="image/png">',
     '<meta property="og:image:width" content="1200">',

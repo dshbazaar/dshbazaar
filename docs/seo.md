@@ -1,6 +1,6 @@
 # SEO 现状与下一步
 
-最后更新：2026-11-15
+最后更新：2026-11-16
 
 ## 一句话结论
 
@@ -15,11 +15,13 @@
 ## 当前基线
 
 - 每页：canonical、按可索引语言生成 hreflang、完整 OG/Twitter 卡片（含图片尺寸与 alt）、RSS 发现链接、`max-image-preview:large`。
-- 结构化数据：`Organization`（每页）、`WebSite`（首页）、`CollectionPage` + `ItemList`（列表/标签/教程索引）、`SoftwareApplication` + `BreadcrumbList`（插件页）、`TechArticle`（教程）。
+- 根域名：`/` 是有内容的双语入口页（自指 canonical，`x-default` 指向自己），不再是 243 字节的 meta refresh 空壳。
+- 结构化数据：`Organization`（每页）、`WebSite`（首页与根域名）、`CollectionPage` + `ItemList`（列表/标签/本周新增/教程索引）、`SoftwareApplication` + `BreadcrumbList`（插件页）、`TechArticle`（教程）。
 - 分页：列表、分类、标签都按 48 条分页，带自指 canonical 和上一页/下一页；少于 8 个插件的标签页 `noindex,follow` 并移出 sitemap。
-- sitemap：pages / categories / plugins / tags 四个子图；插件页按仓库推送或编辑点评更新时间，编辑页按实际更新日期。
+- sitemap：pages / categories / plugins / tags 四个子图；插件页按仓库推送或编辑点评更新时间，编辑页按实际更新日期；根域名单独占一条 URL。
 - 收录：IndexNow（Bing/Yandex）增量提交；Google 站点验证文件已部署。
-- 内容：11 个分类有编辑导语；**12 篇手写教程**；**100 条编辑点评**；插件页渲染 README 的标题、链接、表格、引用和代码块。
+- 内容：11 个分类有编辑导语 + **每条分类 3 条挑选建议和 2 条 FAQ**；**12 篇手写教程**；**100 条编辑点评**；插件页渲染 README 的标题、链接、表格、引用和代码块。
+- 新鲜度入口：`/zh/new/`、`/en/new/` 按仓库创建周分组列出最近八周的新插件，另出 `/zh/new/feed.xml` 与 `/en/new/feed.xml`。
 
 ## 本次已修
 
@@ -98,13 +100,44 @@
 - `config/redirects.mjs`：填入 `旧 owner/repo -> 新 owner/repo`，构建时为两种语言生成 meta-refresh + canonical + `noindex` 的旧 URL 页。GitHub Pages 不能 301，这是静态托管下最好的退路；前面加 CDN 后可换成真 301。
 - retained 页不再进 sitemap 且 `noindex`，避免 406 个孤岛页面稀释抓取预算；详情页的「同分类更多插件」给部分 retained 页补了站内入口。
 
+## P1 落地情况（2026-11-16）
+
+### 1. 分类页：已补「怎么挑」+ FAQ
+
+- `site/category-guides.mjs`：11 个分类 × 3 条挑选建议 × 2 条 FAQ，中英双语各写一遍，共 110 条手写文案。
+- 只在分类第一页渲染（分页第 2 页以后不重复），位置在网格下方，不压首屏列表。
+- 文案带真实约束：`engines.dsh` 兼容门槛、`dsh.bundle.patch` 的含义、pnpm 拦构建脚本、更新是先删后装、凭据该放环境变量等。FAQ **没有**顺手加 `FAQPage` 结构化数据——Google 的 FAQ 富结果早已限制在政府/医疗站，加了只会多一条「不适用」警告。
+- 下一步：这 22 条 FAQ 里凡是能独立成文的（比如「为什么更新要先卸载」），可以扩成教程页，从分类页内链过去。
+
+### 2. 每周新增：已有 `/new/` 页与两个订阅源
+
+- `/zh/new/`、`/en/new/`：按仓库 `createdAt` 分周，最近八周，本周永远排在最前（即使 0 个也显示，避免页面看起来从三周前开始）。
+- 本周用卡片，往前各周用紧凑列表；每周超过 48 个时截断并指向全部插件。
+- `/zh/new/feed.xml`、`/en/new/feed.xml`：按创建时间排序的 RSS，和「最近更新」那条 feed 分开。
+- 入口：首页「最近更新」标题右侧带本周条数、全站页脚、sitemap `pages.xml`。
+- 这一步对抓取的价值不是排名，是**给爬虫一个每周都会变的 URL**，并让回访用户有理由再来。
+
+### 3. 根域名：已从空壳换成入口页
+
+`https://dshbazaar.io/` 原来是 243 字节、只有 meta refresh 到 `/zh/` 的空页面——恰好是外链、README 徽章、论坛帖最常指向的那个 URL。现在是自指 canonical 的双语入口页（约 14 KB）：统计、语言选择、11 个分类、安装命令、6 个推荐插件。
+
+hreflang 同时理清了：根域名是首页这一组的 `x-default`，`/zh/`、`/en/` 的 `x-default` 也指回根域名（其他路由的 `x-default` 仍是中文版，因为它们没有对应的选择页）。根域名单独占 sitemap 一条 URL。
+
+GitHub Pages 给不了 301，这是静态托管下能做到的最好形态；前面加 CDN 之后可以换成真 301。
+
+### 4. 仍未做
+
+- 每个插件生成 1200×630 的分享图（标题 + 作者 + star）：需要图像渲染依赖，当前仓库零依赖，暂缓；现在所有页面共用 `assets/og.png`。
+- 用 Cloudflare 在前面加一层：301 重定向、缓存头、`X-Robots-Tag`、图片压缩；GitHub Pages 给不了这些。
+- 给 Top 200 插件补真实 `screenshot`：README 里的图片在抓取阶段被清洗掉了，要用就得在 `fetch-catalog.mjs` 里另存首图 URL 并重跑一次全量抓取。
+- 页头 `<h1>` 目前仍是仓库名（`dsh-our-free-model` 这种）。改成可读标题是一次 1945 页的呈现层改动，收益可观但有争议（包名本身也是用户会搜的词），留待单独评估。
+
 ## P1：值得排期
 
-- 分类页加「怎么选」3 条 + 2 个常见问题，而不只是编辑导语。
-- 每周「本周新增插件」页/RSS 摘要，给回访和抓取一个稳定入口。
-- 每个插件生成 1200×630 的分享图（标题 + 作者 + star），提高社交点击。
 - 用 Cloudflare 在前面加一层：301 重定向、缓存头、`X-Robots-Tag`、图片压缩；GitHub Pages 给不了这些。
+- 每个插件生成 1200×630 的分享图（标题 + 作者 + star），提高社交点击。
 - 给 Top 200 插件补 `screenshot`/`image` 和更完整的 `SoftwareApplication` 字段；没有真实评分不要加 `aggregateRating`。
+- 把分类页 FAQ 里能独立成文的几条扩成教程，形成「分类 → 教程 → 插件」的内链闭环。
 
 ## 指标与节奏
 
@@ -124,3 +157,6 @@
 - 不要给分页页 canonical 到第一页；当前自指 canonical 是对的。
 - 不要伪造 `aggregateRating` 或 `review`；没有真实评分就不加。
 - 不要把 `search` 页放开索引；它没有服务端结果，属于典型薄页。
+- 不要把根域名退回 meta refresh 空壳。它现在是正式页面，改回去等于把最常被链接的 URL 交出去。
+- 不要给分类 FAQ 加 `FAQPage` 结构化数据凑富结果；内容留着，标记不加。
+- 不要让 `/new/` 变成「所有插件按时间倒序」的第二个全量列表；它只覆盖最近八周，超过就指向 `/plugins/`。

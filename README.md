@@ -38,9 +38,11 @@ node scripts/serve.mjs 4188        # http://127.0.0.1:4188/zh/
 
 - `public/api/index.json` — **市场索引 format 1**，DSH 自带 `dsh-plugin-market` 直接读这个格式。已用 DSH 内置的 `parseMarketIndex` 校验通过。
 - `public/api/catalog.json` — 站点与应用内插件渲染的扁平目录（含 `installSpec`、star、更新时间等）。`plugins` 是当天的抽样，`retained` 是保留页面对应的条目。
-- `public/{zh,en}/…` — 首页、分页列表、11 个分类页、每个插件的详情页（含渲染后的仓库 README）、话题标签页（`/t/…`）、教程、提交与关于页。
+- `public/index.html` — 根域名的双语入口页（自指 canonical，是首页这一组的 `x-default`），不再是 meta refresh 空壳。
+- `public/{zh,en}/…` — 首页、分页列表、11 个分类页（第一页附挑选建议与 FAQ）、每个插件的详情页（含渲染后的仓库 README）、话题标签页（`/t/…`）、教程、本周新增（`/new/`）、提交与关于页。
 - `public/{zh,en}/badge/` — 给插件作者的回链徽章页；`public/assets/badge.svg` 是徽章图。
 - `public/{zh,en}/feed.xml` — 最近 50 个更新插件的 RSS，页脚和 `<link rel="alternate">` 都指向它。
+- `public/{zh,en}/new/feed.xml` — 按仓库创建时间排序的新插件 RSS，和上面那条分开。
 - `public/sitemap.xml` 是索引，指向 `sitemaps/pages.xml`、`categories.xml`、`plugins.xml`、`tags.xml`；每个 URL 带 `lastmod`（插件页按仓库推送或编辑点评更新时间，教程/关于页按实际内容更新日期），alternate 只声明可索引的语言；retained 和按策略 noindex 的英文页不进 sitemap。
 
 ## SEO 基线
@@ -49,7 +51,7 @@ node scripts/serve.mjs 4188        # http://127.0.0.1:4188/zh/
 
 内容侧：12 篇手写教程、100 条编辑点评（[`site/editorial.mjs`](site/editorial.mjs)，队列在 [`docs/editorial-queue.md`](docs/editorial-queue.md)）、`/badge/` 回链页。收录侧：`config/seo-policy.mjs` 默认把 retained 和「英文页但内容以中文为主」的页面设为 `noindex,follow` 并移出 sitemap；`config/redirects.mjs` 为仓库改名生成旧 URL 跳转。`assets/og.png` 是分享图（暖白底，与默认亮色主题一致，暗色版留在 `site/assets/og-dark.png` 备用），`assets/logo.png` 是 512×512 的 Organization logo，都在 `site/assets/` 下维护。
 
-列表按 48 条分页；插件详情页会抓取仓库 README 的纯文本（最多 6000 字符）作为正文，避免薄内容。`npm run seo:audit` 会输出 retained、英文页中文占比和缺失 README 的统计；完整策略见 [`docs/seo.md`](docs/seo.md)。
+列表按 48 条分页；插件详情页会抓取仓库 README 的纯文本（最多 6000 字符）作为正文，避免薄内容。`/new/` 按仓库创建周分组列出最近八周的插件；分类页第一页有手写的挑选建议和 FAQ（`site/category-guides.mjs`）。`npm run seo:audit` 会输出 retained、英文页中文占比和缺失 README 的统计；完整策略见 [`docs/seo.md`](docs/seo.md)。
 
 ## 收录规则
 

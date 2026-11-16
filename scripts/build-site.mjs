@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { CATEGORIES, categoryById } from '../config/categories.mjs';
 import { SEO_POLICY } from '../config/seo-policy.mjs';
 import { GUIDES } from '../site/guides.mjs';
+import { CATEGORY_GUIDES } from '../site/category-guides.mjs';
 import { EDITORIAL } from '../site/editorial.mjs';
 import { REDIRECTS, normalizeRepoSlug } from '../config/redirects.mjs';
 import { LANGS, t, format } from '../site/i18n.mjs';
@@ -33,6 +34,8 @@ import {
 } from '../site/layout.mjs';
 import {
   HTML_LANG,
+  SITE_NAME_EN,
+  SITE_NAME_ZH,
   alternates,
   breadcrumbJsonLd,
   head,
@@ -334,6 +337,34 @@ function tagMetaDescription(tag, plugins, lang, pageNumber) {
     : truncateMeta(`#${tag.label} collects ${tag.plugins.length} DeepSeek Harness plugins${page}, including ${names}. Sorted by stars, with install commands and compatibility details.`, metaLimit(lang));
 }
 
+/**
+ * Hand-written selection advice and FAQ for one category, rendered under its grid on
+ * page 1 only. Sourced from `site/category-guides.mjs`; a category without copy simply
+ * renders no block instead of falling back to generic filler.
+ */
+function categoryGuideBlock(category, lang) {
+  const guide = CATEGORY_GUIDES[category.id];
+  if (guide === undefined) return '';
+  const s = t(lang);
+  const choose = guide.choose?.[lang] ?? guide.choose?.en ?? [];
+  const faq = guide.faq?.[lang] ?? guide.faq?.en ?? [];
+  if (choose.length === 0 && faq.length === 0) return '';
+  // Guide copy is hand-written prose; the only markup it carries is `inline code`.
+  const inline = (text) => escapeHtml(text).replace(/`([^`]+)`/gu, '<code>$1</code>');
+  const chooseHtml = choose.length === 0 ? '' : `<h2>${escapeHtml(s.catChooseTitle)}</h2>
+    <ol>
+${choose.map((item) => `      <li>${inline(item)}</li>`).join('\n')}
+    </ol>`;
+  const faqHtml = faq.length === 0 ? '' : `<h2>${escapeHtml(s.catFaqTitle)}</h2>
+${faq.map((entry) => `    <h3>${inline(entry.q)}</h3>
+    <p>${inline(entry.a)}</p>`).join('\n')}`;
+  return `
+  <div class="prose cat-guide" style="max-width:74ch;margin-top:44px">
+    ${chooseHtml}
+    ${faqHtml}
+  </div>`;
+}
+
 function categoryCards(plugins, lang) {
   return CATEGORIES.map((category) => {
     const count = plugins.filter((plugin) => plugin.category === category.id).length;
@@ -403,6 +434,7 @@ ${listCards(plugins, lang)}
   </div>
   <div class="empty" data-empty hidden>${escapeHtml(s.empty)}</div>
   ${pagination({ lang, basePath, page: pageNumber, total: totalPages, s })}
+  ${category !== null && pageNumber === 1 ? categoryGuideBlock(category, lang) : ''}
   <p class="note" style="margin-top:26px">${escapeHtml(s.verifiedNote)}</p>
 </div>`;
 }
@@ -670,6 +702,7 @@ function homePage(catalog, lang) {
   const { totals, plugins } = catalog;
   const strong = sortedByStars(plugins.filter((plugin) => plugin.verified || plugin.dshTarget !== undefined));
   const picks = [...strong, ...sortedByStars(plugins.filter((plugin) => !strong.includes(plugin)))].slice(0, 6);
+  const thisWeek = countThisWeek(plugins);
   const recent = [...plugins]
     .filter((plugin) => Number.isFinite(Date.parse(plugin.updatedAt ?? '')))
     .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
@@ -720,7 +753,8 @@ ${picks.map((plugin) => card(plugin, lang, summarize(plugin.description, lang)))
 </div></section>
 
 <section class="block"><div class="wrap">
-  <div class="section-head"><div><h2>${escapeHtml(s.recentTitle)}</h2><p>${escapeHtml(s.recentBody)}</p></div></div>
+  <div class="section-head"><div><h2>${escapeHtml(s.recentTitle)}</h2><p>${escapeHtml(s.recentBody)}</p></div>
+  <a class="more" href="/${lang}/new/">${escapeHtml(thisWeek > 0 ? format(s.newHomeLink, { n: thisWeek }) : s.newHomeLinkIdle)}</a></div>
   <ul class="recent">
 ${recent.map((plugin) => `    <li><a href="/${lang}/p/${repoSlug(plugin)}/">${escapeHtml(localized(plugin.title, lang))}</a><span class="meta">${escapeHtml(localized(categoryById(plugin.category).title, lang))} · ${escapeHtml(plugin.author ?? '')} · ${escapeHtml(fmtDate(plugin.updatedAt))}</span></li>`).join('\n')}
   </ul>
@@ -767,6 +801,106 @@ ${GUIDES.slice(0, 6).map((guide) => `<a class="cat" href="/${lang}/guide/${guide
           })),
         },
       ],
+    }),
+  });
+}
+
+/**
+ * The domain root.
+ *
+ * GitHub Pages cannot answer a 301, and the previous 243-byte meta refresh left the most
+ * linked URL on the site with no content at all — the one page every profile, README badge
+ * and forum post points at. This is a real bilingual gateway instead: self-canonical, with
+ * /zh/ and /en/ declared as its language versions and the root as `x-default`.
+ */
+function rootPage(catalog) {
+  const zh = t('zh');
+  const en = t('en');
+  const { totals, plugins } = catalog;
+  const picks = sortedByStars(plugins).slice(0, 6);
+  const languageCard = (href, name, blurb, entry, extra = '') => `<a class="cat" href="${href}"${extra}>
+  <div class="name">${escapeHtml(name)}</div>
+  <div class="blurb">${escapeHtml(blurb)}</div>
+  <div class="count">${escapeHtml(entry)}</div>
+</a>`;
+
+  const body = `
+<section class="hero"><div class="wrap">
+  <h1>${escapeHtml(zh.rootH1)}</h1>
+  <p lang="en">${escapeHtml(`DSH Plugin Market — ${en.rootLede}`)}</p>
+  <p>${escapeHtml(zh.rootLede)}</p>
+  <div class="stats">
+    ${stat(fmtNumber(totals.plugins), zh.stats.plugins)}
+    ${stat(fmtNumber(totals.verified), zh.stats.verified)}
+    ${stat(fmtNumber(totals.npm), zh.stats.npm)}
+    ${stat(fmtNumber(totals.stars), zh.stats.stars)}
+  </div>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <div class="section-head"><div><h2>${escapeHtml(zh.rootEntryTitle)}</h2></div></div>
+  <div class="cats">
+${languageCard('/zh/', '中文', format(zh.rootZhBlurb, { n: new Intl.NumberFormat('en-US').format(totals.plugins) }), zh.rootZhEntry, ' hreflang="zh-CN" lang="zh-CN"')}
+${languageCard('/en/', 'English', en.rootEnBlurb, en.rootEnEntry, ' hreflang="en" lang="en"')}
+  </div>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <div class="section-head"><div><h2>${escapeHtml(zh.categoriesTitle)}</h2><p>${escapeHtml(zh.categoriesBody)}</p></div>
+  <a class="more" href="/zh/plugins/">${escapeHtml(zh.viewAll)} →</a></div>
+  <div class="cats">
+${categoryCards(plugins, 'zh')}
+  </div>
+</div></section>
+${installPanelBlock('zh')}
+
+<section class="block"><div class="wrap">
+  <div class="section-head"><div><h2>${escapeHtml(zh.featuredTitle)}</h2><p>${escapeHtml(zh.featuredBody)}</p></div>
+  <a class="more" href="/zh/plugins/">${escapeHtml(zh.viewAll)} →</a></div>
+  <div class="grid">
+${picks.map((plugin) => card(plugin, 'zh', summarize(plugin.description, 'zh'))).join('\n')}
+  </div>
+</div></section>`;
+
+  return page({
+    lang: 'zh',
+    site: SITE_URL,
+    route: '',
+    title: zh.rootTitle,
+    description: zh.rootDescription,
+    body,
+    active: 'home',
+    appendBrand: false,
+    generatedAt: catalog.generatedAt,
+    headExtra: head({
+      lang: 'zh',
+      route: '',
+      title: zh.rootTitle,
+      description: zh.rootDescription,
+      siteUrl: SITE_URL,
+      canonical: `${SITE_URL}/`,
+      alternateLinks: [
+        { hreflang: 'zh-CN', href: `${SITE_URL}/zh/` },
+        { hreflang: 'en', href: `${SITE_URL}/en/` },
+        { hreflang: 'x-default', href: `${SITE_URL}/` },
+      ],
+      jsonLd: [{
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        '@id': `${SITE_URL}/#website`,
+        name: SITE_NAME_ZH,
+        alternateName: SITE_NAME_EN,
+        url: `${SITE_URL}/`,
+        description: zh.rootDescription,
+        inLanguage: [HTML_LANG.zh, HTML_LANG.en],
+        publisher: { '@id': `${SITE_URL}/#organization` },
+        sameAs: ['https://github.com/dshbazaar/dshbazaar'],
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}/zh/search/?q={search_term_string}` },
+          'query-input': 'required name=search_term_string',
+        },
+      }],
     }),
   });
 }
@@ -1054,6 +1188,153 @@ ${plugins.map((plugin) => card(plugin, lang, summarize(plugin.description, lang)
   });
 }
 
+const WEEK_MS = 7 * 86_400_000;
+
+/** UTC midnight of the Monday that starts the week containing `time`. */
+function weekStart(time) {
+  const date = new Date(time);
+  const midnight = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  const mondayOffset = (new Date(midnight).getUTCDay() + 6) % 7;
+  return midnight - mondayOffset * 86_400_000;
+}
+
+/**
+ * Plugins grouped by the week their repository was created, newest week first.
+ *
+ * Creation date — not the last push — is what makes a plugin new to the ecosystem, so
+ * this page stays a stable entry point for returning readers and for crawlers looking
+ * for something that changed since the last visit.
+ */
+function newPluginsByWeek(plugins, weeks = 8) {
+  const currentStart = weekStart(Date.now());
+  const oldest = currentStart - (weeks - 1) * WEEK_MS;
+  const buckets = new Map();
+  for (const plugin of plugins) {
+    const created = Date.parse(plugin.createdAt ?? '');
+    if (!Number.isFinite(created)) continue;
+    const start = weekStart(created);
+    if (start < oldest || start > currentStart) continue;
+    const bucket = buckets.get(start) ?? [];
+    bucket.push(plugin);
+    buckets.set(start, bucket);
+  }
+  return [...buckets.entries()]
+    .sort((left, right) => right[0] - left[0])
+    .map(([start, group]) => ({
+      start,
+      end: start + WEEK_MS - 86_400_000,
+      // Newest first inside the week; stars break ties so a busy week still leads with signal.
+      plugins: [...group].sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || right.stars - left.stars),
+    }));
+}
+
+/** How many plugins first appeared this calendar week; used by the home page link. */
+const countThisWeek = (plugins) => newPluginsByWeek(plugins, 1).find((bucket) => bucket.start === weekStart(Date.now()))?.plugins.length ?? 0;
+
+const NEW_PAGE_PER_WEEK = 48;
+
+function newPage(catalog, lang) {
+  const s = t(lang);
+  const currentStart = weekStart(Date.now());
+  // The current week always leads the page, even before the first plugin lands in it:
+  // a returning reader should see "0 this week" rather than a page that silently starts
+  // three weeks back.
+  const weeks = newPluginsByWeek(catalog.plugins, 8);
+  if (weeks[0]?.start !== currentStart) {
+    weeks.unshift({ start: currentStart, end: currentStart + WEEK_MS - 86_400_000, plugins: [] });
+  }
+  const description = truncateMeta(s.newDescription, metaLimit(lang));
+  const weekHeading = (bucket, index) => {
+    const range = format(s.newWeekRange, {
+      from: fmtDate(new Date(bucket.start).toISOString()),
+      to: fmtDate(new Date(bucket.end).toISOString()),
+    });
+    const label = index === 0 && bucket.start === currentStart ? `${s.newThisWeek} · ${range}` : `${format(s.newWeeksAgo, { n: Math.round((currentStart - bucket.start) / WEEK_MS) })} · ${range}`;
+    return `${label} · ${format(s.newCount, { n: bucket.plugins.length })}`;
+  };
+
+  const sections = weeks.map((bucket, index) => {
+    const shown = bucket.plugins.slice(0, NEW_PAGE_PER_WEEK);
+    const overflow = bucket.plugins.length > shown.length
+      ? `<p class="note">${escapeHtml(s.newMore)} <a href="/${lang}/plugins/" style="color:var(--accent)">${escapeHtml(s.newAllPlugins)}</a>${lang === 'zh' ? '。' : '.'}</p>`
+      : '';
+    const emptyWeek = shown.length === 0 ? `<p class="note">${escapeHtml(s.newEmpty)}</p>` : '';
+    if (index === 0) {
+      return `<section class="block"><div class="wrap">
+  <div class="section-head"><div><h2>${escapeHtml(weekHeading(bucket, index))}</h2></div></div>
+  ${emptyWeek}
+  <div class="grid">
+${shown.map((plugin) => card(plugin, lang, summarize(plugin.description, lang))).join('\n')}
+  </div>
+  ${overflow}
+</div></section>`;
+    }
+    return `<section class="block"><div class="wrap">
+  <div class="section-head"><div><h2>${escapeHtml(weekHeading(bucket, index))}</h2></div></div>
+  ${emptyWeek}
+  <ul class="recent">
+${shown.map((plugin) => `    <li><a href="/${lang}/p/${repoSlug(plugin)}/">${escapeHtml(localized(plugin.title, lang))}</a><span class="meta">${escapeHtml(localized(categoryById(plugin.category).title, lang))} · ${escapeHtml(plugin.author ?? '')} · ★ ${escapeHtml(fmtNumber(plugin.stars))}</span></li>`).join('\n')}
+  </ul>
+  ${overflow}
+</div></section>`;
+  }).join('\n');
+
+  const thisWeek = countThisWeek(catalog.plugins);
+
+  const body = `
+<div class="wrap" style="padding:44px 0 20px">
+  ${breadcrumbs([{ name: lang === 'zh' ? '首页' : 'Home', href: `/${lang}/` }, { name: s.newNav, href: `/${lang}/new/` }])}
+  <div class="section-head">
+    <div><h1 class="page-title">${escapeHtml(s.newTitle)}</h1><p class="list-intro">${escapeHtml(s.newBody)}</p></div>
+    <div style="text-align:right;white-space:nowrap">
+      <div style="color:var(--muted);font:500 13px var(--mono)">${escapeHtml(s.newThisWeek)} · ${format(s.newCount, { n: thisWeek })}</div>
+      <a class="more" href="/${lang}/new/feed.xml" style="color:var(--accent);font-size:14px">RSS</a>
+    </div>
+  </div>
+</div>
+${sections}`;
+
+  const itemList = weeks[0]?.plugins.slice(0, NEW_PAGE_PER_WEEK) ?? [];
+  return page({
+    lang,
+    site: SITE_URL,
+    route: 'new/',
+    title: s.newTitle,
+    description,
+    body,
+    active: 'new',
+    generatedAt: catalog.generatedAt,
+    headExtra: head({
+      lang,
+      route: 'new/',
+      title: `${s.newTitle} - ${s.brand}`,
+      description,
+      siteUrl: SITE_URL,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: s.newTitle,
+          inLanguage: HTML_LANG[lang],
+          url: absolute(lang, 'new/'),
+          mainEntity: {
+            '@type': 'ItemList',
+            numberOfItems: itemList.length,
+            itemListOrder: 'https://schema.org/ItemListOrderDescending',
+            itemListElement: itemList.map((plugin, index) => ({
+              '@type': 'ListItem',
+              position: index + 1,
+              name: localized(plugin.title, lang),
+              url: absolute(lang, `p/${repoSlug(plugin)}/`),
+            })),
+          },
+        },
+        breadcrumbJsonLd([{ name: s.brand, path: `/${lang}/` }, { name: s.newNav, path: `/${lang}/new/` }], SITE_URL),
+      ],
+    }),
+  });
+}
+
 function searchPage(catalog, lang) {
   const s = t(lang);
   const body = `
@@ -1253,35 +1534,48 @@ const xmlEscape = (value) => String(value ?? '')
   .replaceAll("'", '&apos;');
 
 /** RSS for readers and aggregators; the HTML lists are the canonical browsing surface. */
-function rssFeed(catalog, lang) {
+function rssFeed(catalog, lang, {
+  items: source,
+  title,
+  description,
+  channelPath = `/${lang}/`,
+  selfPath = `/${lang}/feed.xml`,
+  entryDescription,
+  entryDate,
+} = {}) {
   const s = t(lang);
-  const items = [...catalog.plugins]
+  const feedTitle = title ?? `${s.brand} · ${s.tagline}`;
+  const feedDescription = description ?? s.homeDescription;
+  const describe = entryDescription ?? ((plugin) => summarize(plugin.description, lang, 300));
+  const items = (source ?? [...catalog.plugins]
     .filter((plugin) => Number.isFinite(Date.parse(plugin.updatedAt ?? '')))
-    .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
+    .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt)))
     .slice(0, 50);
-  const lastBuild = items[0]?.updatedAt ?? catalog.generatedAt;
+  const stampOf = (plugin) => entryDate?.(plugin) ?? plugin.updatedAt;
+  const lastBuild = stampOf(items[0] ?? {}) ?? catalog.generatedAt;
   const lastBuildDate = Number.isFinite(Date.parse(lastBuild)) ? new Date(lastBuild).toUTCString() : new Date().toUTCString();
   const entries = items.map((plugin) => {
     const link = absolute(lang, `p/${repoSlug(plugin)}/`);
     const category = localized(categoryById(plugin.category).title, lang);
+    const published = stampOf(plugin);
     return `    <item>
       <title>${xmlEscape(localized(plugin.title, lang))}</title>
       <link>${xmlEscape(link)}</link>
       <guid isPermaLink="true">${xmlEscape(link)}</guid>
-      <pubDate>${new Date(plugin.updatedAt).toUTCString()}</pubDate>
+      <pubDate>${new Date(published).toUTCString()}</pubDate>
       <category>${xmlEscape(category)}</category>
-      <description>${xmlEscape(summarize(plugin.description, lang, 300))}</description>
+      <description>${xmlEscape(describe(plugin))}</description>
     </item>`;
   }).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>${xmlEscape(`${s.brand} · ${s.tagline}`)}</title>
-    <link>${xmlEscape(`${SITE_URL}/${lang}/`)}</link>
-    <description>${xmlEscape(s.homeDescription)}</description>
+    <title>${xmlEscape(feedTitle)}</title>
+    <link>${xmlEscape(`${SITE_URL}${channelPath}`)}</link>
+    <description>${xmlEscape(feedDescription)}</description>
     <language>${HTML_LANG[lang]}</language>
     <lastBuildDate>${lastBuildDate}</lastBuildDate>
-    <atom:link href="${xmlEscape(`${SITE_URL}/${lang}/feed.xml`)}" rel="self" type="application/rss+xml"/>
+    <atom:link href="${xmlEscape(`${SITE_URL}${selfPath}`)}" rel="self" type="application/rss+xml"/>
 ${entries}
   </channel>
 </rss>
@@ -1341,7 +1635,8 @@ async function main() {
     await write(`${lang}/search/index.html`, searchPage(catalog, lang));
     await write(`${lang}/guide/index.html`, guidesIndexPage(catalog, lang));
     await write(`${lang}/guide/picks/index.html`, picksPage(catalog, lang));
-    pages.push(`${lang}/`, `${lang}/submit/`, `${lang}/about/`, `${lang}/badge/`, `${lang}/guide/`);
+    await write(`${lang}/new/index.html`, newPage(catalog, lang));
+    pages.push(`${lang}/`, `${lang}/submit/`, `${lang}/about/`, `${lang}/badge/`, `${lang}/guide/`, `${lang}/new/`);
 
     for (const guide of GUIDES) {
       await write(`${lang}/guide/${guide.slug}/index.html`, guidePage(catalog, guide, lang));
@@ -1393,6 +1688,19 @@ async function main() {
 
   for (const lang of LANGS) {
     await write(`${lang}/feed.xml`, rssFeed(catalog, lang));
+    // A second feed for the "what appeared this week" question, newest repository first.
+    const created = catalog.plugins
+      .filter((plugin) => Number.isFinite(Date.parse(plugin.createdAt ?? '')))
+      .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
+      .slice(0, 60);
+    await write(`${lang}/new/feed.xml`, rssFeed(catalog, lang, {
+      items: created,
+      title: `${t(lang).newTitle} · ${t(lang).brand}`,
+      description: t(lang).newDescription,
+      channelPath: `/${lang}/new/`,
+      selfPath: `/${lang}/new/feed.xml`,
+      entryDate: (plugin) => plugin.createdAt,
+    }));
   }
 
   for (const lang of LANGS) {
@@ -1408,8 +1716,7 @@ async function main() {
     await write(`api/search.${lang}.json`, `${JSON.stringify(rows)}\n`);
   }
 
-  await write('index.html', `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=/zh/"><link rel="canonical" href="${SITE_URL}/zh/"><title>DSH 插件市场</title></head><body><a href="/zh/">DSH 插件市场</a></body></html>
-`);
+  await write('index.html', rootPage(catalog));
   await write('404.html', notFoundPage('zh'));
 
   // Four sitemaps plus an index, each URL carrying lastmod and hreflang alternates.
@@ -1437,7 +1744,7 @@ async function main() {
   const indexableTags = tags.filter(shouldIndexTag);
   const tagRoutes = indexableTags.flatMap((tag) =>
     Array.from({ length: pageCount(tag.plugins.length) }, (unused, index) => listRoute(`t/${tag.slug}/`, index + 1)));
-  const pageRoutes = ['', 'submit/', 'about/', 'badge/', 'guide/', ...GUIDES.map((guide) => `guide/${guide.slug}/`), 'guide/picks/'];
+  const pageRoutes = ['', 'new/', 'submit/', 'about/', 'badge/', 'guide/', ...GUIDES.map((guide) => `guide/${guide.slug}/`), 'guide/picks/'];
   const pluginEntries = allPlugins.flatMap((plugin) => {
     const route = `p/${repoSlug(plugin)}/`;
     const languages = LANGS.filter((lang) => !shouldNoindex(plugin, lang));
@@ -1445,8 +1752,12 @@ async function main() {
   });
 
   await mkdir(resolve(OUT, 'sitemaps'), { recursive: true });
-  await write('sitemaps/pages.xml', sitemapFile(pageRoutes.flatMap((route) =>
-    LANGS.map((lang) => sitemapEntry(absolute(lang, route), lastmodFor(route), route)))));
+  // The root is the x-default of the home cluster, so it is listed on its own rather
+  // than being derived from a {lang}/{route} pair.
+  await write('sitemaps/pages.xml', sitemapFile([
+    sitemapEntry(`${SITE_URL}/`, lastmodFor(''), ''),
+    ...pageRoutes.flatMap((route) => LANGS.map((lang) => sitemapEntry(absolute(lang, route), lastmodFor(route), route))),
+  ]));
   await write('sitemaps/categories.xml', sitemapFile([...categoryRoutes, ...listRoutes].flatMap((route) =>
     LANGS.map((lang) => sitemapEntry(absolute(lang, route), lastmodFor(route), route)))));
   await write('sitemaps/plugins.xml', sitemapFile(pluginEntries));
@@ -1468,7 +1779,7 @@ async function main() {
 
   process.stdout.write(`✓ ${pages.length + 2} HTML pages across ${LANGS.length} languages\n`);
   process.stdout.write(`  ${plugins.length} plugins · ${retained.length} retained pages · ${CATEGORIES.length} categories · ${GUIDES.length} guides\n`);
-  process.stdout.write(`  sitemap: ${pluginEntries.length} plugin URLs, ${pageRoutes.length * 2} page URLs, ${tagRoutes.length * 2} tag URLs\n`);
+  process.stdout.write(`  sitemap: ${pluginEntries.length} plugin URLs, ${pageRoutes.length * 2 + 1} page URLs, ${tagRoutes.length * 2} tag URLs\n`);
 }
 
 await main();
