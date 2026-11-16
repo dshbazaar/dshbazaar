@@ -1,0 +1,26 @@
+README.md
+  h_407642ed4ce5a5 41-42,45,54
+docs/seo.md
+  h_407642ed4ce5a5 3,18-19,21,23-24,103-134,138,140,160-162
+scripts/build-site.mjs
+  h_407642ed4ce5a5 16,37-38,340-367,437,705,756-757,808-907,1191-1337,1537-1545,1547-1550,1552,1554-1555,1560,1565,1567,1573-1575,1578,1638-1639,1691-1703,1719,1747,1755-1760,1782
+site/category-guides.mjs
+  h_407642ed4ce5a5 1-419
+site/i18n.mjs
+  h_407642ed4ce5a5 151-178,326-353
+site/layout.mjs
+  h_407642ed4ce5a5 37-43,68,116
+site/seo.mjs
+  h_407642ed4ce5a5 21-23,52-53,55,70,73,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "409e335c5ade122f039f131d3660fa0d62e0c17a",
+  "prompts": {},
+  "humans": {
+    "h_407642ed4ce5a5": {
+      "author": "haotrr <haotrrdot@gmail.com>"
+    }
+  }
+}
