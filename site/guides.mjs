@@ -1,11 +1,15 @@
 /** Hand-written guides; bodies are trusted HTML authored in this repository. */
+import { EXTRA_GUIDES } from './guides-extra.mjs';
+
 export const GUIDES = [
   {
     slug: 'install',
+    published: '2026-11-09',
+    updated: '2026-11-09',
     title: { zh: '安装 DSH 插件', en: 'Install a DSH plugin' },
     description: {
-      zh: '一条命令把社区插件装进 DeepSeek Harness 的 web profile，含版本兼容与安装脚本的处理。',
-      en: 'Install a community plugin into the DeepSeek Harness web profile with one command, including version and build-script handling.',
+      zh: '一条命令把社区插件装进 DeepSeek Harness 的 web profile；含版本兼容、构建脚本拦截与装完没反应的排查。',
+      en: 'Install a community plugin into the DeepSeek Harness web profile with one command, including version checks, blocked build scripts and the "nothing happened" case.',
     },
     body: {
       zh: `<p>DSH 的插件安装走宿主自己的包管理器，本质是往 profile 目录里加一个依赖，再把它的组合包补丁插进启动配置。</p>
@@ -36,10 +40,12 @@ export const GUIDES = [
   },
   {
     slug: 'update-remove',
+    published: '2026-11-09',
+    updated: '2026-11-09',
     title: { zh: '更新与卸载插件', en: 'Update and remove plugins' },
     description: {
-      zh: 'DSH 插件的更新、卸载与回退：为什么更新需要先卸载，以及失败时会留下什么。',
-      en: 'How updating, removing and rolling back a DSH plugin works, and what a failed update leaves behind.',
+      zh: 'DSH 插件的更新、卸载与回退：为什么更新要先卸载、失败时会留下什么，以及生产 profile 的安全做法。',
+      en: 'How updating, removing and rolling back a DSH plugin works, what a failed update leaves behind, and how to treat a production profile.',
     },
     body: {
       zh: `<p>更新和卸载都发生在 profile 这一层，插件本身不参与。</p>
@@ -65,10 +71,12 @@ export const GUIDES = [
   },
   {
     slug: 'troubleshooting',
+    published: '2026-11-09',
+    updated: '2026-11-09',
     title: { zh: '插件加载失败排查', en: 'Troubleshoot a plugin that will not load' },
     description: {
-      zh: '装上了却加载失败？按模块缺失、版本不兼容、构建脚本、平台不匹配四类逐一排查。',
-      en: 'Installed but not loading? Work through missing modules, version mismatches, build scripts and platform checks.',
+      zh: '装上了却加载失败？按模块缺失、版本不兼容、构建脚本、平台不匹配四类逐一排查，并给出日志位置。',
+      en: 'Installed but not loading? Work through missing modules, version mismatches, blocked build scripts and platform checks, with the log path for each case.',
     },
     body: {
       zh: `<p>先说结论：绝大多数“装了没反应”属于下面四类之一，回执里通常已经写了原因。</p>
@@ -97,10 +105,12 @@ export const GUIDES = [
   },
   {
     slug: 'mcp',
+    published: '2026-11-09',
+    updated: '2026-11-09',
     title: { zh: '接入一个 MCP 服务', en: 'Connect an MCP server' },
     description: {
-      zh: '用 DSH 的 MCP 客户端插件把外部 MCP 服务接进来：配置项、常见坑与验证方法。',
-      en: 'Wire an external MCP server into DSH with the MCP client plugin: configuration, pitfalls and verification.',
+      zh: '用 DSH 的 MCP 客户端插件把外部 MCP 服务接进来：配置形态、绝对路径与凭据三个常见坑，以及验证方法。',
+      en: 'Wire an external MCP server into DSH with the MCP client plugin: configuration shape, absolute paths, credential handling and verification.',
     },
     body: {
       zh: `<p>DSH 本身不内置具体工具，MCP 服务通过 <code>@deepseek-ai/dsh-mcp-client</code> 这一行接进来。它通常由 profile 补丁配置，而不是装一个新包。</p>
@@ -147,10 +157,12 @@ export const GUIDES = [
   },
   {
     slug: 'market-index',
+    published: '2026-11-09',
+    updated: '2026-11-09',
     title: { zh: '把市场索引接进 DSH', en: 'Feed a market index into DSH' },
     description: {
-      zh: 'DSH 内置的插件市场读取 format 1 的索引 JSON；这里说明索引怎么写、怎么配、以及它和装插件的关系。',
-      en: 'The built-in plugin market reads a format 1 index JSON. Here is what it contains, how to configure it, and how it relates to installing.',
+      zh: 'DSH 内置插件市场读取 format 1 的索引 JSON；说明索引结构、profile 配置、严格校验与安装的关系。',
+      en: 'The built-in plugin market reads a format 1 index JSON: what it contains, how to configure it, how validation works and how it relates to installing.',
     },
     body: {
       zh: `<p>DSH 自带的「发现」页不抓网页，只读市场索引（format 1 的 JSON）。索引决定“能浏览到什么”，不决定“能不能装”——安装永远走宿主插件管理器。</p>
@@ -178,6 +190,7 @@ export const GUIDES = [
 <p>Indexes are validated strictly — format version, package names, SemVer, timestamps, commit format, and unique names. A duplicate name rejects the whole document.</p>`,
     },
   },
+  ...EXTRA_GUIDES,
 ];
 
 export const guideBySlug = (slug) => GUIDES.find((guide) => guide.slug === slug);

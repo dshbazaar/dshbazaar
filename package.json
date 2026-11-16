@@ -13,6 +13,8 @@
     "test": "node scripts/test-plugin.mjs",
     "validate": "node scripts/validate-index.mjs",
     "indexnow": "node scripts/indexnow.mjs",
+    "seo:audit": "node scripts/seo-audit.mjs",
+    "seo:audit:json": "node scripts/seo-audit.mjs --json --csv",
     "dev": "node scripts/build-site.mjs && node scripts/serve.mjs"
   },
   "engines": {

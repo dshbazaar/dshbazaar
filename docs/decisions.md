@@ -39,7 +39,7 @@
 |---|---|---|
 | 收录集合 | 显式配额：总榜前 N + 近 30 天新增前 M | 不再用多个按 star 排序的窗口取并集 |
 | 页面集合 | 抽样 ∪ 曾经收录且仓库仍存在 | 掉出抽样不删页面 |
-| `retained` | 只出详情页、搜索与 sitemap | 不进列表、标签页、首页、`index.json` |
+| `retained` | 只出详情页与搜索；默认 `noindex`、不进 sitemap | 不进列表、标签页、首页、`index.json`；旧链接仍可访问 |
 | 页面下架条件 | 仓库 404 或 archived | 复核失败不算 |
 
 **为什么**：2026-11-12 两封 Search Console 通知报的都是 `Not found (404)`。核对下来，robots / canonical / noindex / 分页都正常，站内没有悬空链接，sitemap 2,606 条 URL 全部 200。真正的原因是详情页集合每天在变——11/9 与 11/12 两次构建共 1,092 条里只有 579 条重合，抽 10 个被下架的仓库去查，10 个都还在 GitHub 上且仍带 `dsh-plugin` 话题。
@@ -48,4 +48,21 @@
 
 **为什么 retained 不进列表**：列表是「今天值得看的」，每天刷新是它的职责；页面是「别让旧链接断掉」，两件事不该互相牵制。
 
-**已知代价**：仓库改大小写或改名时，旧 URL 仍会 404（GitHub Pages 不能 301，只能重新生成页面）。若要彻底解决，需要一层能写 redirect 的 CDN，或为改名仓库生成 meta-refresh 跳转页。
+**已知代价**：仓库改大小写或改名时，旧 URL 默认仍会 404。把旧/新 slug 填进 `config/redirects.mjs` 可生成 meta-refresh + canonical 跳转页；GitHub Pages 不能 301，要彻底解决仍需一层能写 redirect 的 CDN。
+
+## 0003 · 索引质量与内容差异化（2026-11-15）
+
+| 对象 | 决定 | 说明 |
+|---|---|---|
+| retained 页面 | `noindex,follow`，移出 sitemap | 旧链接继续可用，但不与当前抽样争抓取预算 |
+| 英文详情页 | 描述 + README 汉字占比 ≥ 60% 时 `noindex,follow` | hreflang 只声明可索引语言；页面保留给参考 |
+| 标签页 | 少于 8 个插件时 `noindex,follow`，移出 sitemap | 仍从详情页话题标签可达；标签 URL 从 362 降到 236 |
+| 编辑点评 | `site/editorial.mjs` 按 `owner/repo` 合并 | 只写读过的项目；没有条目就不渲染，不用模板凑 |
+| 仓库改名 | `config/redirects.mjs` 生成 meta-refresh + canonical | GitHub Pages 不能 301；CDN 层可替换为真 301 |
+| 回链素材 | `/badge/` 提供 Markdown/HTML 徽章 | 给插件作者自然回链的入口 |
+
+**为什么 retained 不再进 sitemap**：线上快照里 retained 有 406 条（两种语言 812 个 URL），它们只从 sitemap 可达，站内几乎没有入口。继续让 Google 抓这些孤岛会稀释当前抽样的抓取预算，而旧链接又必须可用；`noindex,follow` 是两者的折中。
+
+**为什么英文页按内容比例判断**：DSH 生态大量 README 只有中文，英文页若只是英文界面 + 中文正文，对英文搜索没有价值。按描述与 README 的汉字比例判断，比维护一份人工名单更可持续；以后人工翻译了某条，比例下降就会自动恢复索引。
+
+**代价**：noindex 会丢掉一部分长尾英文流量；编辑点评只能逐条写，不能批量生成。这两项都是有意为之，换的是索引质量和可信度。

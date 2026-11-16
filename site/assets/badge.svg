@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="40" viewBox="0 0 220 40" role="img" aria-label="Featured on DSHBazaar">
+  <rect width="220" height="40" rx="7" fill="#0c0e10"/>
+  <circle cx="22" cy="20" r="7" fill="#d9a34a"/>
+  <circle cx="22" cy="20" r="11" fill="none" stroke="#3a3f44" stroke-width="2"/>
+  <text x="42" y="25" fill="#f5f3ee" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="13" font-weight="600">DSHBazaar</text>
+  <text x="126" y="25" fill="#d9a34a" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="13">DSH plugin</text>
+</svg>

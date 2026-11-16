@@ -7,7 +7,7 @@
 | 层 | 目录 | 作用 |
 |---|---|---|
 | 数据 | `scripts/fetch-catalog.mjs` → `data/repos.json` | 按创建时间窗口分多次搜 GitHub `dsh-plugin` 话题（单查询上限 1000），读 `package.json`、README、npm 发布状态与默认分支 commit |
-| 索引 + 站点 | `scripts/build-index.mjs`、`scripts/build-site.mjs` → `public/` | 生成市场索引（format 1）与中英双语静态站点（SEO 头、结构化数据、分页、教程、三份 sitemap） |
+| 索引 + 站点 | `scripts/build-index.mjs`、`scripts/build-site.mjs` → `public/` | 生成市场索引（format 1）与中英双语静态站点（SEO 头、结构化数据、分页、教程、四份 sitemap） |
 | 应用内市场 | `packages/dsh-bazaar/` | 一个 DSH 插件，把同一份目录渲染进「设置 → 插件市场」的 `plugins.tab` |
 
 ## 快速开始
@@ -39,13 +39,17 @@ node scripts/serve.mjs 4188        # http://127.0.0.1:4188/zh/
 - `public/api/index.json` — **市场索引 format 1**，DSH 自带 `dsh-plugin-market` 直接读这个格式。已用 DSH 内置的 `parseMarketIndex` 校验通过。
 - `public/api/catalog.json` — 站点与应用内插件渲染的扁平目录（含 `installSpec`、star、更新时间等）。`plugins` 是当天的抽样，`retained` 是保留页面对应的条目。
 - `public/{zh,en}/…` — 首页、分页列表、11 个分类页、每个插件的详情页（含渲染后的仓库 README）、话题标签页（`/t/…`）、教程、提交与关于页。
-- `public/sitemap.xml` 是索引，指向 `sitemaps/pages.xml`、`categories.xml`、`plugins.xml`、`tags.xml`；每个 URL 带 `lastmod`（插件页按仓库最近推送时间）与 `zh-CN / en / x-default` 三条 alternate。
+- `public/{zh,en}/badge/` — 给插件作者的回链徽章页；`public/assets/badge.svg` 是徽章图。
+- `public/{zh,en}/feed.xml` — 最近 50 个更新插件的 RSS，页脚和 `<link rel="alternate">` 都指向它。
+- `public/sitemap.xml` 是索引，指向 `sitemaps/pages.xml`、`categories.xml`、`plugins.xml`、`tags.xml`；每个 URL 带 `lastmod`（插件页按仓库推送或编辑点评更新时间，教程/关于页按实际内容更新日期），alternate 只声明可索引的语言；retained 和按策略 noindex 的英文页不进 sitemap。
 
 ## SEO 基线
 
-每页都有 canonical、三向 hreflang、Open Graph 与 Twitter 卡片；结构化数据覆盖 `WebSite`（首页）、`CollectionPage` + `ItemList`（列表）、`SoftwareApplication` + `BreadcrumbList`（插件页）、`TechArticle`（教程）。`assets/og.png` 是分享图（暖白底，与默认亮色主题一致，暗色版留在 `site/assets/og-dark.png` 备用），在 `site/assets/` 下维护。
+每页都有 canonical、按可索引语言生成的 hreflang、完整的 Open Graph / Twitter 卡片（含图片尺寸与 alt）、RSS 发现链接和 `max-image-preview:large`；结构化数据覆盖 `Organization`（每页）、`WebSite`（首页）、`CollectionPage` + `ItemList`（列表/标签/教程索引）、`SoftwareApplication` + `BreadcrumbList`（插件页）、`TechArticle`（教程）。分类页有编辑导语，README 会渲染标题、链接、表格、引用和代码块，站外链接统一 `nofollow ugc`；标签页按 48 条分页；少于 8 个插件的标签页 `noindex,follow` 并移出 sitemap。
 
-列表按 48 条分页；插件详情页会抓取仓库 README 的纯文本（最多 4000 字符）作为正文，避免薄内容。
+内容侧：12 篇手写教程、100 条编辑点评（[`site/editorial.mjs`](site/editorial.mjs)，队列在 [`docs/editorial-queue.md`](docs/editorial-queue.md)）、`/badge/` 回链页。收录侧：`config/seo-policy.mjs` 默认把 retained 和「英文页但内容以中文为主」的页面设为 `noindex,follow` 并移出 sitemap；`config/redirects.mjs` 为仓库改名生成旧 URL 跳转。`assets/og.png` 是分享图（暖白底，与默认亮色主题一致，暗色版留在 `site/assets/og-dark.png` 备用），`assets/logo.png` 是 512×512 的 Organization logo，都在 `site/assets/` 下维护。
+
+列表按 48 条分页；插件详情页会抓取仓库 README 的纯文本（最多 6000 字符）作为正文，避免薄内容。`npm run seo:audit` 会输出 retained、英文页中文占比和缺失 README 的统计；完整策略见 [`docs/seo.md`](docs/seo.md)。
 
 ## 收录规则
 
@@ -97,10 +101,12 @@ dsh plugin --profile web add 'git+https://github.com/dshbazaar/dshbazaar.git#mai
 ## 尚未验证 / 下一步
 
 - 未在真实 DSH 进程里安装并截图验证标签页（避免改动当前 desktop profile）；
-- 详情页还没有 README 正文（索引里目前只有描述）；
+- README 渲染覆盖常用 Markdown 语法，复杂表格、嵌套列表与脚注仍可能退化；
 - 分类靠关键词推断，没有人工审核队列；
+- 编辑点评前 100 已写完；新增插件按同一队列继续补；
+- GSC/百度/npm/社区提交仍需账号操作；
 - 没有增量抓取与缓存，每次全量扫描；
-- 索引地址默认占位符，部署后需要设置 `DSH_MARKET_SITE_URL`。
+- 部署到非 `dshbazaar.io` 域名时需要设置 `DSH_MARKET_SITE_URL`。
 
 ## 部署
 

@@ -34,8 +34,11 @@ export function repoSlug(plugin) {
 
 export const pluginPath = (plugin, lang) => `/${lang}/p/${repoSlug(plugin)}/`;
 
-function header({ lang, site, active }) {
+function header({ lang, active, route = '' }) {
   const s = t(lang);
+  const other = s.otherLang;
+  const otherHref = `/${other}/${route}`;
+  const otherLangTag = other === 'zh' ? 'zh-CN' : 'en';
   const nav = [
     ['plugins', `/${lang}/plugins/`],
     ['guides', `/${lang}/guide/`],
@@ -47,22 +50,25 @@ function header({ lang, site, active }) {
   <nav class="main">
     ${nav.map(([key, href]) => `<a href="${href}"${active === key ? ' style="color:var(--text)"' : ''}>${escapeHtml(s.nav[key])}</a>`).join('\n    ')}
     <button class="theme-toggle" type="button" data-theme-toggle data-dark-label="${escapeHtml(s.themeToDark)}" data-light-label="${escapeHtml(s.themeToLight)}">${escapeHtml(s.themeToDark)}</button>
-    <a class="lang" href="/${s.otherLang}/">${escapeHtml(s.langLabel === '中文' ? 'EN' : '中文')}</a>
+    <a class="lang" href="${escapeHtml(otherHref)}" hreflang="${otherLangTag}" lang="${otherLangTag}">${escapeHtml(s.langLabel === '中文' ? 'EN' : '中文')}</a>
   </nav>
 </div></header>`;
 }
 
-function footer({ lang, site, generatedAt }) {
+function footer({ lang, generatedAt }) {
   const s = t(lang);
   return `<footer class="site"><div class="wrap row">
-  <div>${escapeHtml(s.footerNote)}</div>
+  <div>${escapeHtml(s.footerNote)} · <a href="https://github.com/dshbazaar/dshbazaar" rel="noopener">GitHub</a> · <a href="/${lang}/feed.xml">RSS</a></div>
   <div>${escapeHtml(s.generated)} ${escapeHtml(fmtDate(generatedAt))} · <a href="/api/index.json">index.json</a></div>
 </div></footer>`;
 }
 
-export function page({ lang, site, title, description, body, active, generatedAt, headExtra = '', appendBrand = true }) {
+export function page({ lang, site, title, description, body, active, route = '', generatedAt, headExtra = '', appendBrand = true }) {
   const s = t(lang);
-  const fullTitle = title === undefined ? `${s.brand} · ${s.tagline}` : appendBrand ? `${title} · ${s.brand}` : title;
+  const branded = title === undefined ? undefined : `${title} · ${s.brand}`;
+  const fullTitle = title === undefined
+    ? `${s.brand} · ${s.tagline}`
+    : appendBrand && branded.length <= 70 ? branded : title;
   return `<!doctype html>
 <html lang="${lang === 'zh' ? 'zh-CN' : 'en'}">
 <head>
@@ -72,12 +78,15 @@ export function page({ lang, site, title, description, body, active, generatedAt
 <meta name="description" content="${escapeHtml(description ?? s.heroBody)}">
 <meta name="theme-color" content="#f5f3ee">
 <script>try{var q=new URLSearchParams(location.search).get('theme');var s=q||localStorage.getItem('dshbazaar-theme');if(s==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+<link rel="preconnect" href="https://avatars.githubusercontent.com" crossorigin>
+<link rel="dns-prefetch" href="https://avatars.githubusercontent.com">
 <link rel="stylesheet" href="/assets/style.css">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/logo.png">
 ${headExtra}
 </head>
 <body>
-${header({ lang, site, active })}
+${header({ lang, active, route })}
 <main>
 ${body}
 </main>
@@ -94,7 +103,7 @@ export function card(plugin, lang, description) {
   const desc = description ?? localized(plugin.description, lang);
   return `<a class="card" href="${pluginPath(plugin, lang)}">
   <div class="top">
-    ${plugin.iconUrl ? `<img class="avatar" src="${escapeHtml(plugin.iconUrl)}" alt="" loading="lazy">` : ''}
+    ${plugin.iconUrl ? `<img class="avatar" src="${escapeHtml(plugin.iconUrl)}" alt="" width="26" height="26" loading="lazy" decoding="async">` : ''}
     <h3>${escapeHtml(localized(plugin.title, lang))}</h3>
   </div>
   <p class="desc">${escapeHtml(desc)}</p>

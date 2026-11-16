@@ -46,11 +46,17 @@
 
     const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+    // One request per page view; filtering happens in memory after the first keystroke.
+    let rowsPromise;
+    const loadRows = () => {
+      rowsPromise ??= fetch(`/api/search.${lang}.json`).then((response) => response.json());
+      return rowsPromise;
+    };
+
     const render = async (query) => {
       const text = query.trim().toLowerCase();
       if (text === '') { results.innerHTML = ''; empty.hidden = true; return; }
-      const response = await fetch(`/api/search.${lang}.json`);
-      const rows = await response.json();
+      const rows = await loadRows();
       const hits = rows.filter((row) => [row.t, row.d, row.n, row.c].join(' ').toLowerCase().includes(text)).slice(0, 60);
       results.innerHTML = hits.map((row) => `<a class="card" href="/${lang}/p/${escape(row.r)}/">
   <div class="top"><h3>${escape(row.t)}</h3></div>
@@ -61,7 +67,11 @@
     };
 
     if (initial !== '') render(initial);
-    input?.addEventListener('input', (event) => render(event.target.value));
+    let timer;
+    input?.addEventListener('input', (event) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => render(event.target.value), 120);
+    });
   }
 
   const grid = document.querySelector('[data-grid]');
