@@ -145,6 +145,8 @@ function entryOf(repo) {
     archived: repo.archived,
     packageName: repo.manifest?.name,
     readme: repo.readme,
+    // An English manifest can mask a Chinese repository description. Keep it for search only.
+    searchZh: !description.zh && hasCjk(repo.description) ? repo.description : undefined,
   };
 
   const indexEntry = {
@@ -285,9 +287,9 @@ async function main() {
   };
 
   await writeFile(resolve(OUT_DIR, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
-  // The public catalog stays small: README text is only needed while rendering pages.
-  const publicPlugins = catalog.map(({ readme, ...rest }) => rest);
-  const publicRetained = retained.map(({ readme, ...rest }) => rest);
+  // Keep build-only text out of the public catalog.
+  const publicPlugins = catalog.map(({ readme, searchZh, ...rest }) => rest);
+  const publicRetained = retained.map(({ readme, searchZh, ...rest }) => rest);
   await writeFile(resolve(OUT_DIR, 'catalog.json'), `${JSON.stringify({ ...payload, plugins: publicPlugins, retained: publicRetained }, null, 2)}\n`);
   await writeFile(resolve(ROOT, 'data/catalog.build.json'), `${JSON.stringify(payload, null, 2)}\n`);
 

@@ -61,9 +61,13 @@
       const hits = rows.filter((row) => [row.t, row.d, row.n, row.c].join(' ').toLowerCase().includes(text)).slice(0, limit);
       // Keep literal results first. Fill remaining slots with exact GitHub topics.
       const topic = text.replace(/^#/u, '').replace(/[\s_]+/gu, '-');
+      // Allow optional spacing around Han characters in repository descriptions.
+      const compact = (value) => value.toLowerCase().replace(/\s+/gu, ' ').replace(/ ?([\u4e00-\u9fff]) ?/gu, '$1');
+      const zh = /[\u4e00-\u9fff]/u.test(text) ? compact(text) : '';
       if (topic && hits.length < limit) {
         for (const row of rows) {
-          if (row.k?.includes(topic) && !hits.includes(row)) hits.push(row);
+          const matches = row.k?.includes(topic) || (zh && row.z && compact(row.z).includes(zh));
+          if (matches && !hits.includes(row)) hits.push(row);
           if (hits.length === limit) break;
         }
       }
