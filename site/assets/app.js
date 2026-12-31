@@ -53,11 +53,20 @@
       return rowsPromise;
     };
 
+    const limit = 60;
     const render = async (query) => {
       const text = query.trim().toLowerCase();
       if (text === '') { results.innerHTML = ''; empty.hidden = true; return; }
       const rows = await loadRows();
-      const hits = rows.filter((row) => [row.t, row.d, row.n, row.c].join(' ').toLowerCase().includes(text)).slice(0, 60);
+      const hits = rows.filter((row) => [row.t, row.d, row.n, row.c].join(' ').toLowerCase().includes(text)).slice(0, limit);
+      // Keep literal results first. Fill remaining slots with exact GitHub topics.
+      const topic = text.replace(/^#/u, '').replace(/[\s_]+/gu, '-');
+      if (topic && hits.length < limit) {
+        for (const row of rows) {
+          if (row.k?.includes(topic) && !hits.includes(row)) hits.push(row);
+          if (hits.length === limit) break;
+        }
+      }
       results.innerHTML = hits.map((row) => `<a class="card" href="/${lang}/p/${escape(row.r)}/">
   <div class="top"><h3>${escape(row.t)}</h3></div>
   <p class="desc">${escape(row.d)}</p>
