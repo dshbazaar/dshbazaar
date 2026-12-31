@@ -1708,6 +1708,8 @@ async function main() {
       n: plugin.name,
       t: localized(plugin.title, lang),
       d: summarize(plugin.description, lang, 110),
+      k: plugin.topics?.length ? plugin.topics : undefined,
+      z: lang === 'zh' ? plugin.searchZh : undefined,
       s: plugin.stars,
       r: repoSlug(plugin),
       c: plugin.category,
